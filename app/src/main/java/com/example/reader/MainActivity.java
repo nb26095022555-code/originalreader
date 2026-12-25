@@ -33,9 +33,28 @@ public class MainActivity extends Activity {
   private final ArrayList<String> chapterFiles=new ArrayList<>();
   private final ArrayList<String> chapterNames=new ArrayList<>();
   @Override public void onCreate(Bundle b){super.onCreate(b);library=new File(getFilesDir(),"library");library.mkdirs();
-    getWindow().setStatusBarColor(android.graphics.Color.rgb(246,240,223));getWindow().setNavigationBarColor(android.graphics.Color.rgb(246,240,223));getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-    if(android.os.Build.VERSION.SDK_INT>=35){getWindow().getDecorView().setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.statusBars()|android.view.WindowInsets.Type.navigationBars());if(web!=null)web.setPadding(0,bars.top,0,bars.bottom);return insets;});}
-    web=new WebView(this);web.setBackgroundColor(android.graphics.Color.rgb(246,240,223));setContentView(web);if(android.os.Build.VERSION.SDK_INT>=35)web.post(()->getWindow().getDecorView().requestApplyInsets());WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(true);s.setAllowContentAccess(true);
+    getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+    getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS|android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+    getWindow().setStatusBarColor(android.graphics.Color.rgb(246,240,223));
+    getWindow().setNavigationBarColor(android.graphics.Color.rgb(246,240,223));
+    getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+    android.widget.FrameLayout root=new android.widget.FrameLayout(this);
+    root.setBackgroundColor(android.graphics.Color.rgb(246,240,223));
+    web=new WebView(this);
+    web.setBackgroundColor(android.graphics.Color.rgb(246,240,223));
+    root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
+    setContentView(root);
+    if(android.os.Build.VERSION.SDK_INT>=30){
+      root.setOnApplyWindowInsetsListener((v,insets)->{
+        android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.statusBars()|android.view.WindowInsets.Type.navigationBars()|android.view.WindowInsets.Type.displayCutout());
+        root.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+        return insets;
+      });
+      root.post(root::requestApplyInsets);
+    }else{
+      root.setFitsSystemWindows(true);
+    }
+    WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(true);s.setAllowContentAccess(true);
     web.setWebViewClient(new WebViewClient());web.addJavascriptInterface(new Bridge(),"NativeReader");web.loadUrl("file:///android_asset/index.html");
   }
   private void js(String name,Object... args){JSONArray a=new JSONArray();for(Object v:args)a.put(v);ui.post(()->web.evaluateJavascript("window."+name+".apply(null,"+a.toString()+")",null));}
@@ -149,7 +168,7 @@ public class MainActivity extends Activity {
     ArrayDeque<String> parts=new ArrayDeque<>();
     for(String seg:segments){if(seg.isEmpty()||seg.equals("."))continue;if(seg.equals("..")){if(parts.isEmpty())throw new IOException("非法 EPUB 路径");parts.removeLast();}else parts.add(seg);}
     return String.join("/",parts);}
-  private static Document xml(byte[] bytes)throws Exception{String raw=new String(bytes,StandardCharsets.UTF_8);if(raw.matches("(?is).*<!\\s*(DOCTYPE|ENTITY)\\b.*"))throw new IOException("EPUB XML 含有不安全的实体声明");DocumentBuilderFactory f=DocumentBuilderFactory.newInstance();f.setNamespaceAware(true);f.setXIncludeAware(false);f.setExpandEntityReferences(false);try{f.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);}catch(ParserConfigurationException ignored){}try{f.setFeature("http://xml.org/sax/features/external-general-entities",false);}catch(ParserConfigurationException ignored){}try{f.setFeature("http://xml.org/sax/features/external-parameter-entities",false);}catch(ParserConfigurationException ignored){}DocumentBuilder b=f.newDocumentBuilder();b.setEntityResolver((publicId,systemId)->new InputSource(new StringReader("")));return b.parse(new ByteArrayInputStream(bytes));}
+  private static Document xml(byte[] bytes)throws Exception{String raw=new String(bytes,StandardCharsets.UTF_8);if(raw.matches("(?is).*<!\\s*(DOCTYPE|ENTITY)\\b.*"))throw new IOException("EPUB XML 含有不安全的实体声明");DocumentBuilderFactory f=DocumentBuilderFactory.newInstance();f.setNamespaceAware(true);try{f.setXIncludeAware(false);}catch(Exception ignored){}try{f.setExpandEntityReferences(false);}catch(Exception ignored){}try{f.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);}catch(Exception ignored){}try{f.setFeature("http://xml.org/sax/features/external-general-entities",false);}catch(Exception ignored){}try{f.setFeature("http://xml.org/sax/features/external-parameter-entities",false);}catch(Exception ignored){}DocumentBuilder b=f.newDocumentBuilder();b.setEntityResolver((publicId,systemId)->new InputSource(new StringReader("")));return b.parse(new ByteArrayInputStream(bytes));}
   private static byte[] zipBytes(ZipFile z,String path)throws Exception{ZipEntry e=z.getEntry(path);if(e==null)throw new IOException("缺少 "+path);if(e.getSize()>8*1024*1024)throw new IOException("EPUB 文件条目过大");try(InputStream in=z.getInputStream(e);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>8*1024*1024)throw new IOException("章节文件过大");}return out.toByteArray();}}
   private static void copyLimited(InputStream in,OutputStream out,long max)throws IOException{byte[] buf=new byte[8192];int n;long count=0;while((n=in.read(buf))!=-1){count+=n;if(count>max)throw new IOException("文件超过导入大小限制");out.write(buf,0,n);}}
   private static void copy(InputStream in,OutputStream out)throws IOException{byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}
