@@ -86,8 +86,8 @@ public class MainActivity extends Activity {
     DocumentBuilderFactory f=DocumentBuilderFactory.newInstance();
     f.setNamespaceAware(true);
     try { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); } catch (javax.xml.parsers.ParserConfigurationException ignored) { }
-    f.setFeature("http://xml.org/sax/features/external-general-entities", false);
-    f.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+    try { f.setFeature("http://xml.org/sax/features/external-general-entities", false); } catch (javax.xml.parsers.ParserConfigurationException ignored) { }
+    try { f.setFeature("http://xml.org/sax/features/external-parameter-entities", false); } catch (javax.xml.parsers.ParserConfigurationException ignored) { }
     return f.newDocumentBuilder().parse(new ByteArrayInputStream(bytes));
   }
   private static byte[] zipEntry(ZipFile zip,String path) throws Exception {
