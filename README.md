@@ -1,7 +1,13 @@
-# 原著轻读 v0.3
+# 原著轻读 — 开发工作区（未验收）
 
-Android 本地 EPUB/TXT 阅读器：独立书架、章节目录、阅读进度、沉浸式界面、排版设置、单词替换、可选 AI 句法分析。
+本项目使用 Android WebView + Java 本地 EPUB/TXT 导入。
 
-构建：推送到 GitHub main 分支后，Actions 运行 `Build Android APK`，在 Artifacts 下载 APK ZIP。
+## 构建
+在有 Android SDK、JDK 17 和 Gradle 8.9 的环境运行 `gradle assembleDebug`。仓库的 GitHub Actions 工作流可执行同一构建命令。
 
-注意：本版本是重构测试版；尚未在真实 Android 16 设备上验证。EPUB 目前使用 spine 顺序生成目录标题，优先读取各章节 h1-h3，未完整支持 EPUB nav/NCX、多媒体与复杂排版。TXT 以章节标题识别，超长内容分段。阅读进度按章节和滚动位置保存。原有应用同包名，可覆盖安装，但旧版临时阅读内容不会自动迁移。
+## 已执行的测试
+`python tests/test_reader_ui.py`：使用 Chromium 模拟 Android 手机尺寸，测试连续滚动追加章节、分页宽度与翻页位置、前端异常。
+`node --check`：检查前端 JavaScript 语法。
+
+## 仍未完成
+尚未完成 Android SDK 编译和 Android 16 真机验证。EPUB 正文仍然会被转换为纯文本，不能完整还原图片、脚注和原书排版；本源码不是可交付的最终版本。
