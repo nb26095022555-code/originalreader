@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
   private static Document xml(byte[] bytes) throws Exception {
     DocumentBuilderFactory f=DocumentBuilderFactory.newInstance();
     f.setNamespaceAware(true);
-    f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+    try { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); } catch (javax.xml.parsers.ParserConfigurationException ignored) { }
     f.setFeature("http://xml.org/sax/features/external-general-entities", false);
     f.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
     return f.newDocumentBuilder().parse(new ByteArrayInputStream(bytes));
